@@ -32,7 +32,7 @@
             flex-direction: column;
             align-items: center;
             justify-content: space-between;
-            padding: 30px 20px 30px 20px;
+            padding: 20px 15px 75px 15px;
             height: 100%;
             cursor: pointer;
         }
@@ -73,13 +73,15 @@
             color: #FFE500;
         }
 
+        /* PUNTOS AÚN MÁS GIGANTES CON ZOOM DE PANTALLA */
         .points {
-            font-size: 260px;
+            font-size: clamp(220px, 35vh, 340px);
             font-weight: 900;
-            line-height: 1;
+            line-height: 0.9;
             text-align: center;
         }
 
+        /* CIRCULO DE JUEGOS SUBIDO PARA QUE NUNCA SE CORTE EN TABLETS */
         .games-circle {
             width: 90px;
             height: 90px;
@@ -95,18 +97,18 @@
         .team1 .games-circle {
             background-color: #000000;
             color: #FFE500;
-            border: 3px solid #FFE500;
+            border: 3.5px solid #FFE500;
         }
 
         .team2 .games-circle {
             background-color: #000000;
             color: #FFE500;
-            border: 3px solid #FFE500;
+            border: 3.5px solid #FFE500;
         }
 
         .floating-controls {
             position: fixed;
-            bottom: 20px;
+            bottom: 16px;
             left: 50%;
             transform: translateX(-50%);
             display: flex;
@@ -119,7 +121,7 @@
             padding: 8px 18px;
             font-size: 13px;
             font-weight: bold;
-            background-color: rgba(30, 30, 32, 0.88);
+            background-color: rgba(30, 30, 32, 0.92);
             color: #ffffff;
             border: 1px solid rgba(255, 255, 255, 0.25);
             border-radius: 20px;
@@ -132,7 +134,7 @@
             display: flex;
             align-items: center;
             gap: 6px;
-            background-color: rgba(44, 44, 46, 0.9);
+            background-color: rgba(44, 44, 46, 0.92);
             padding: 4px 12px;
             border-radius: 20px;
             border: 1px solid rgba(255, 255, 255, 0.2);
@@ -186,6 +188,7 @@
 
     <div class="floating-controls">
         <button class="floating-btn" id="modeBtn" onclick="toggleOnlineMode()">🟢 MODO RELOJ</button>
+        <button class="floating-btn" onclick="toggleFullScreen()">⛶ Pantalla Completa</button>
 
         <!-- Selector de Juegos en Modo Autónomo -->
         <div class="games-selector" id="gamesSelector" style="display: none;">
@@ -251,6 +254,14 @@
 
         initSSE();
 
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                if (document.exitFullscreen) document.exitFullscreen();
+            }
+        }
+
         function toggleOnlineMode() {
             isOnline = !isOnline;
             const modeBtn = document.getElementById('modeBtn');
@@ -296,7 +307,7 @@
             document.getElementById('games1').innerText = data.team1Games || 0;
             document.getElementById('games2').innerText = data.team2Games || 0;
 
-            // Ganador
+            // Ganador (solo si es Equipo 1 o Equipo 2)
             if (data.winnerTeam === 1 || data.winnerTeam === 2) {
                 document.getElementById('winnerText').innerText = `¡GANÓ EQUIPO ${data.winnerTeam}!`;
                 document.getElementById('winnerOverlay').style.display = 'flex';
