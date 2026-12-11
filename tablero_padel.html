@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PadelPoints 🎾 - Tablero Web de Cancha</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+            background-color: #000;
+            overflow: hidden;
+        }
+
+        .board {
+            display: flex;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        .team-half {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 50px 20px 30px 20px;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        .team1 {
+            background-color: #000000;
+            color: #FFE500;
+        }
+
+        .team2 {
+            background-color: #FFE500;
+            color: #000000;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            font-size: 36px;
+            font-weight: 900;
+            gap: 16px;
+        }
+
+        .badge-saque {
+            padding: 6px 16px;
+            border-radius: 8px;
+            font-size: 20px;
+            font-weight: 900;
+            letter-spacing: 1px;
+        }
+
+        .team1 .badge-saque {
+            background-color: #FFE500;
+            color: #000000;
+        }
+
+        .team2 .badge-saque {
+            background-color: #000000;
+            color: #FFE500;
+        }
+
+        .points {
+            font-size: 220px;
+            font-weight: 900;
+            line-height: 1;
+            text-align: center;
+        }
+
+        .games-circle {
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 46px;
+            font-weight: 900;
+            margin-bottom: 20px;
+        }
+
+        .team1 .games-circle {
+            background-color: #000000;
+            color: #FFE500;
+            border: 3px solid #FFE500;
+        }
+
+        .team2 .games-circle {
+            background-color: #000000;
+            color: #FFE500;
+            border: 3px solid #FFE500;
+        }
+
+        .top-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            background: rgba(0, 0, 0, 0.90);
+            color: #fff;
+            padding: 12px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 18px;
+            font-weight: bold;
+            z-index: 100;
+        }
+
+        .pin-text {
+            color: #FFE500;
+            font-size: 22px;
+            margin-left: 8px;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            background: #2E7D32;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .winner-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.94);
+            color: #FFE500;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+        }
+
+        .winner-title {
+            font-size: 72px;
+            font-weight: 900;
+            margin-bottom: 24px;
+        }
+
+        .btn-reset {
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            background-color: #d32f2f;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">
+        <div>☁️ CANCHA NUBE: <span class="pin-text" id="courtPin">1234</span></div>
+        <div class="status-badge" id="statusBadge">NUBE CONECTADA 🟢</div>
+        <button class="btn-reset" onclick="resetMatch()">Reiniciar Partido</button>
+    </div>
+
+    <div class="board">
+        <div class="team-half team1" onclick="handleSideClick(1)">
+            <div class="header">
+                EQUIPO 1
+                <div class="badge-saque" id="saque1" style="display: none;">SAQUE</div>
+            </div>
+            <div class="points" id="points1">0</div>
+            <div class="games-circle" id="games1">0</div>
+        </div>
+
+        <div class="team-half team2" onclick="handleSideClick(2)">
+            <div class="header">
+                EQUIPO 2
+                <div class="badge-saque" id="saque2" style="display: none;">SAQUE</div>
+            </div>
+            <div class="points" id="points2">0</div>
+            <div class="games-circle" id="games2">0</div>
+        </div>
+    </div>
+
+    <div class="winner-overlay" id="winnerOverlay">
+        <div class="winner-title" id="winnerText">¡GANÓ EQUIPO 1!</div>
+        <button class="btn-reset" onclick="resetMatch()" style="background-color: #FFE500; color: #000; font-size: 24px; padding: 16px 36px;">Nuevo Partido</button>
+    </div>
+
+    <script>
+        const courtPin = "1234";
+        const topicUrl = "https://ntfy.sh/padelpoints_court_" + courtPin + "/sse";
+
+        // Escuchar eventos de la nube en tiempo real (< 10 ms)
+        const eventSource = new EventSource(topicUrl);
+
+        eventSource.onmessage = function(event) {
+            try {
+                const data = JSON.parse(event.data);
+                if (data && data.message) {
+                    const matchState = JSON.parse(data.message);
+                    updateUI(matchState);
+                }
+            } catch (e) {
+                console.error("Error procesando mensaje de nube:", e);
+            }
+        };
+
+        let localState = {
+            servingTeam: null,
+            team1Points: 0,
+            team2Points: 0,
+            team1Games: 0,
+            team2Games: 0,
+            maxGames: 4,
+            useTiebreak: false,
+            winnerTeam: null
+        };
+
+        function updateUI(data) {
+            localState = data;
+
+            // Saque
+            document.getElementById('saque1').style.display = (data.servingTeam === 1) ? 'block' : 'none';
+            document.getElementById('saque2').style.display = (data.servingTeam === 2) ? 'block' : 'none';
+
+            // Puntos
+            document.getElementById('points1').innerText = formatPoints(data.team1Points, data.isGoldPoint, data.isTiebreak);
+            document.getElementById('points2').innerText = formatPoints(data.team2Points, data.isGoldPoint, data.isTiebreak);
+
+            // Juegos
+            document.getElementById('games1').innerText = data.team1Games || 0;
+            document.getElementById('games2').innerText = data.team2Games || 0;
+
+            // Ganador
+            if (data.winnerTeam) {
+                document.getElementById('winnerText').innerText = `¡GANÓ EQUIPO ${data.winnerTeam}!`;
+                document.getElementById('winnerOverlay').style.display = 'flex';
+            } else {
+                document.getElementById('winnerOverlay').style.display = 'none';
+            }
+        }
+
+        function formatPoints(pts, isGold, isTiebreak) {
+            if (isTiebreak) return pts;
+            if (isGold) return "ORO";
+            switch(pts) {
+                case 0: return "0";
+                case 1: return "15";
+                case 2: return "30";
+                case 3: return "40";
+                default: return "0";
+            }
+        }
+
+        function handleSideClick(team) {
+            if (localState.servingTeam === null) {
+                localState.servingTeam = team;
+            } else {
+                if (team === 1) localState.team1Points++;
+                else localState.team2Points++;
+            }
+            sendStateToCloud(localState);
+        }
+
+        function resetMatch() {
+            localState = {
+                servingTeam: null,
+                team1Points: 0,
+                team2Points: 0,
+                team1Games: 0,
+                team2Games: 0,
+                maxGames: 4,
+                useTiebreak: false,
+                winnerTeam: null
+            };
+            sendStateToCloud(localState);
+            document.getElementById('winnerOverlay').style.display = 'none';
+        }
+
+        function sendStateToCloud(state) {
+            fetch("https://ntfy.sh/padelpoints_court_" + courtPin, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(state)
+            });
+        }
+    </script>
+</body>
+</html>

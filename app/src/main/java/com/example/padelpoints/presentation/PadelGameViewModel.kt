@@ -2,6 +2,8 @@ package com.example.padelpoints.presentation
 
 import androidx.lifecycle.ViewModel
 import com.example.padelpoints.presentation.audio.SoundManager
+import com.example.padelpoints.presentation.network.NtfyCloudSync
+import com.example.padelpoints.presentation.network.SyncedPadelState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +16,28 @@ class PadelGameViewModel : ViewModel() {
     private val history = ArrayDeque<PadelGameState>()
 
     var soundManager: SoundManager? = null
+    val ntfyCloudSync: NtfyCloudSync = NtfyCloudSync()
+
+    private fun updateStateAndSync(newState: PadelGameState) {
+        _state.value = newState
+        syncStateToCloud(newState)
+    }
+
+    private fun syncStateToCloud(state: PadelGameState) {
+        val synced = SyncedPadelState(
+            servingTeam = state.servingTeam,
+            team1Points = state.team1Points,
+            team2Points = state.team2Points,
+            team1Games = state.team1Games,
+            team2Games = state.team2Games,
+            maxGames = state.maxGames,
+            useTiebreak = state.useTiebreak,
+            isGoldPoint = state.isGoldPoint,
+            isTiebreak = state.isTiebreak,
+            winnerTeam = state.winnerTeam
+        )
+        ntfyCloudSync.syncStateToCloudAsync(synced.toJson())
+    }
 
     fun onSideTapped(team: Int) {
         val currentState = _state.value
@@ -27,7 +51,7 @@ class PadelGameViewModel : ViewModel() {
         if (currentState.servingTeam == null) {
             pushHistory(currentState)
             val newState = currentState.copy(servingTeam = team)
-            _state.value = newState
+            updateStateAndSync(newState)
             soundManager?.playSoundOrSpeak("saca_equipo_$team", "Saca Equipo $team")
             return
         }
@@ -62,7 +86,7 @@ class PadelGameViewModel : ViewModel() {
                     winnerTeam = winner,
                     tiebreakInitialServer = initialServer
                 )
-                _state.value = newState
+                updateStateAndSync(newState)
                 soundManager?.playSoundOrSpeak("partido_equipo_$winner", "¡Ganó Equipo $winner el tiebreak y el partido!")
             } else {
                 val tempState = currentState.copy(
@@ -72,7 +96,7 @@ class PadelGameViewModel : ViewModel() {
                 )
                 val nextServer = tempState.getActiveServingTeam() ?: currentState.servingTeam
                 val newState = tempState.copy(servingTeam = nextServer)
-                _state.value = newState
+                updateStateAndSync(newState)
                 announceScore(newState)
             }
             return
@@ -93,7 +117,7 @@ class PadelGameViewModel : ViewModel() {
             } else {
                 val newT1Points = currentState.team1Points + 1
                 val newState = currentState.copy(team1Points = newT1Points)
-                _state.value = newState
+                updateStateAndSync(newState)
                 announceScore(newState)
             }
         } else {
@@ -103,7 +127,7 @@ class PadelGameViewModel : ViewModel() {
             } else {
                 val newT2Points = currentState.team2Points + 1
                 val newState = currentState.copy(team2Points = newT2Points)
-                _state.value = newState
+                updateStateAndSync(newState)
                 announceScore(newState)
             }
         }
@@ -138,7 +162,7 @@ class PadelGameViewModel : ViewModel() {
             winnerTeam = if (hasWinner) winningTeam else null
         )
 
-        _state.value = newState
+        updateStateAndSync(newState)
 
         if (hasWinner) {
             soundManager?.playSoundOrSpeak("partido_equipo_$winningTeam", "Partido para Equipo $winningTeam")
@@ -202,7 +226,7 @@ class PadelGameViewModel : ViewModel() {
     fun onSideLongPressed(team: Int) {
         if (history.isNotEmpty()) {
             val previousState = history.removeLast()
-            _state.value = previousState
+            updateStateAndSync(previousState)
             soundManager?.playSoundOrSpeak("punto_anulado", "Punto anulado")
         } else {
             soundManager?.playSoundOrSpeak("no_acciones", "No hay acciones para deshacer")
@@ -219,19 +243,19 @@ class PadelGameViewModel : ViewModel() {
             tiebreakDieAt7 = currentState.tiebreakDieAt7,
             soundEnabled = currentState.soundEnabled
         )
-        _state.value = newState
+        updateStateAndSync(newState)
         soundManager?.playSoundOrSpeak("partido_reiniciado", "Partido reiniciado")
     }
 
     fun setMaxGames(games: Int) {
         val newState = _state.value.copy(maxGames = games)
-        _state.value = newState
+        updateStateAndSync(newState)
         soundManager?.playSoundOrSpeak("a_$games", "A $games")
     }
 
     fun toggleRequire2GamesDifference(enabled: Boolean) {
         val newState = _state.value.copy(require2GamesDifference = enabled)
-        _state.value = newState
+        updateStateAndSync(newState)
         if (enabled) {
             soundManager?.playSoundOrSpeak("diferencia_2_activada", "Diferencia de dos activada")
         } else {
@@ -241,7 +265,7 @@ class PadelGameViewModel : ViewModel() {
 
     fun toggleTiebreak(enabled: Boolean) {
         val newState = _state.value.copy(useTiebreak = enabled)
-        _state.value = newState
+        updateStateAndSync(newState)
         if (enabled) {
             soundManager?.playSoundOrSpeak("tiebreak_activado", "Taibrek activado")
         } else {
@@ -251,12 +275,12 @@ class PadelGameViewModel : ViewModel() {
 
     fun toggleTiebreakDieAt7(enabled: Boolean) {
         val newState = _state.value.copy(tiebreakDieAt7 = enabled)
-        _state.value = newState
+        updateStateAndSync(newState)
     }
 
     fun toggleSound(enabled: Boolean) {
         val newState = _state.value.copy(soundEnabled = enabled)
-        _state.value = newState
+        updateStateAndSync(newState)
         soundManager?.isEnabled = enabled
         if (enabled) {
             soundManager?.playSoundOrSpeak("sonido_activado", "Sonido activado")
