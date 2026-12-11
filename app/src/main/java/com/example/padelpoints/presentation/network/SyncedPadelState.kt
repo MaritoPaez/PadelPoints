@@ -25,7 +25,7 @@ data class SyncedPadelState(
         json.put("useTiebreak", useTiebreak)
         json.put("isGoldPoint", isGoldPoint)
         json.put("isTiebreak", isTiebreak)
-        json.put("winnerTeam", winnerTeam ?: -1)
+        json.put("winnerTeam", winnerTeam ?: 0)
         return json.toString()
     }
 }
