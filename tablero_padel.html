@@ -110,12 +110,13 @@
             left: 50%;
             transform: translateX(-50%);
             display: flex;
-            gap: 12px;
+            align-items: center;
+            gap: 10px;
             z-index: 150;
         }
 
         .floating-btn {
-            padding: 8px 20px;
+            padding: 8px 18px;
             font-size: 13px;
             font-weight: bold;
             background-color: rgba(30, 30, 32, 0.88);
@@ -125,6 +126,34 @@
             cursor: pointer;
             backdrop-filter: blur(4px);
             transition: all 0.2s;
+        }
+
+        .games-selector {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background-color: rgba(44, 44, 46, 0.9);
+            padding: 4px 12px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #FFE500;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .small-btn {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            border: none;
+            background-color: #555;
+            color: #fff;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
 
         .btn-reset-style:hover {
@@ -156,12 +185,21 @@
 <body>
 
     <div class="floating-controls">
-        <button class="floating-btn" id="modeBtn" onclick="toggleOnlineMode()">🟢 MODO: NUBE</button>
+        <button class="floating-btn" id="modeBtn" onclick="toggleOnlineMode()">🟢 MODO RELOJ</button>
+
+        <!-- Selector de Juegos en Modo Autónomo -->
+        <div class="games-selector" id="gamesSelector" style="display: none;">
+            <button class="small-btn" onclick="changeMaxGames(-1)">−</button>
+            <span id="maxGamesText">4 Juegos</span>
+            <button class="small-btn" onclick="changeMaxGames(1)">+</button>
+        </div>
+
+        <button class="floating-btn" id="undoBtn" onclick="undoPoint()">↩️ Deshacer</button>
         <button class="floating-btn btn-reset-style" onclick="resetMatch()">🔄 Reiniciar Partido</button>
     </div>
 
     <div class="board">
-        <div class="team-half team1" onclick="handleSideClick(1)">
+        <div class="team-half team1" onclick="handleSideClick(1)" oncontextmenu="handleRightClick(event)">
             <div class="header">
                 EQUIPO 1
                 <div class="badge-saque" id="saque1" style="display: none;">SAQUE</div>
@@ -170,7 +208,7 @@
             <div class="games-circle" id="games1">0</div>
         </div>
 
-        <div class="team-half team2" onclick="handleSideClick(2)">
+        <div class="team-half team2" onclick="handleSideClick(2)" oncontextmenu="handleRightClick(event)">
             <div class="header">
                 EQUIPO 2
                 <div class="badge-saque" id="saque2" style="display: none;">SAQUE</div>
@@ -191,6 +229,7 @@
 
         let isOnline = true;
         let eventSource = null;
+        let historyStack = [];
 
         function initSSE() {
             if (eventSource) eventSource.close();
@@ -215,13 +254,17 @@
         function toggleOnlineMode() {
             isOnline = !isOnline;
             const modeBtn = document.getElementById('modeBtn');
+            const gamesSelector = document.getElementById('gamesSelector');
+
             if (isOnline) {
-                modeBtn.innerText = "🟢 MODO: NUBE";
+                modeBtn.innerText = "🟢 MODO RELOJ";
                 modeBtn.style.borderColor = "rgba(255, 255, 255, 0.25)";
+                gamesSelector.style.display = "none";
                 initSSE();
             } else {
-                modeBtn.innerText = "🟠 MODO: AUTÓNOMO (OFFLINE)";
+                modeBtn.innerText = "🟠 MODO AUTÓNOMO";
                 modeBtn.style.borderColor = "#FF9800";
+                gamesSelector.style.display = "flex";
                 if (eventSource) eventSource.close();
             }
         }
@@ -239,6 +282,7 @@
 
         function updateUI(data) {
             localState = data;
+            document.getElementById('maxGamesText').innerText = (data.maxGames || 4) + " Juegos";
 
             // Saque
             document.getElementById('saque1').style.display = (data.servingTeam === 1) ? 'block' : 'none';
@@ -252,7 +296,7 @@
             document.getElementById('games1').innerText = data.team1Games || 0;
             document.getElementById('games2').innerText = data.team2Games || 0;
 
-            // Ganador (solo si es Equipo 1 o Equipo 2)
+            // Ganador
             if (data.winnerTeam === 1 || data.winnerTeam === 2) {
                 document.getElementById('winnerText').innerText = `¡GANÓ EQUIPO ${data.winnerTeam}!`;
                 document.getElementById('winnerOverlay').style.display = 'flex';
@@ -273,8 +317,37 @@
             }
         }
 
+        function pushHistory() {
+            if (historyStack.length >= 20) historyStack.shift();
+            historyStack.push(JSON.stringify(localState));
+        }
+
+        function undoPoint() {
+            if (historyStack.length > 0) {
+                const prev = JSON.parse(historyStack.pop());
+                updateUI(prev);
+                if (isOnline) sendStateToCloud(prev);
+            }
+        }
+
+        function handleRightClick(e) {
+            e.preventDefault();
+            undoPoint();
+        }
+
+        function changeMaxGames(delta) {
+            let next = (localState.maxGames || 4) + delta;
+            if (next < 3) next = 3;
+            if (next > 6) next = 6;
+            localState.maxGames = next;
+            updateUI(localState);
+            if (isOnline) sendStateToCloud(localState);
+        }
+
         function handleSideClick(team) {
             if (localState.winnerTeam) return;
+
+            pushHistory();
 
             // Selección inicial de saque
             if (localState.servingTeam === null) {
@@ -319,7 +392,9 @@
             localState.servingTeam = (localState.servingTeam === 1) ? 2 : 1;
 
             if (localState.team1Games >= localState.maxGames) {
-                localState.winnerTeam = winningTeam;
+                localState.winnerTeam = 1;
+            } else if (localState.team2Games >= localState.maxGames) {
+                localState.winnerTeam = 2;
             }
 
             updateUI(localState);
@@ -327,13 +402,14 @@
         }
 
         function resetMatch() {
+            historyStack = [];
             localState = {
                 servingTeam: null,
                 team1Points: 0,
                 team2Points: 0,
                 team1Games: 0,
                 team2Games: 0,
-                maxGames: 4,
+                maxGames: localState.maxGames || 4,
                 useTiebreak: false,
                 winnerTeam: null
             };
