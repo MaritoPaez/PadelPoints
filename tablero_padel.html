@@ -32,7 +32,7 @@
             flex-direction: column;
             align-items: center;
             justify-content: space-between;
-            padding: 50px 20px 30px 20px;
+            padding: 30px 20px 30px 20px;
             height: 100%;
             cursor: pointer;
         }
@@ -50,7 +50,7 @@
         .header {
             display: flex;
             align-items: center;
-            font-size: 36px;
+            font-size: 38px;
             font-weight: 900;
             gap: 16px;
         }
@@ -74,7 +74,7 @@
         }
 
         .points {
-            font-size: 220px;
+            font-size: 260px;
             font-weight: 900;
             line-height: 1;
             text-align: center;
@@ -104,37 +104,25 @@
             border: 3px solid #FFE500;
         }
 
-        .top-bar {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            background: rgba(0, 0, 0, 0.90);
-            color: #fff;
-            padding: 12px 30px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 18px;
+        .floating-reset {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 8px 20px;
+            font-size: 13px;
             font-weight: bold;
-            z-index: 100;
-        }
-
-        .pin-text {
-            color: #FFE500;
-            font-size: 22px;
-            margin-left: 8px;
-        }
-
-        .status-badge {
-            display: inline-flex;
-            align-items: center;
-            background: #2E7D32;
-            color: white;
-            padding: 4px 12px;
+            background-color: rgba(30, 30, 32, 0.85);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
             border-radius: 20px;
-            font-size: 14px;
-            font-weight: bold;
+            cursor: pointer;
+            z-index: 150;
+            transition: opacity 0.2s;
+        }
+
+        .floating-reset:hover {
+            background-color: #d32f2f;
         }
 
         .winner-overlay {
@@ -157,26 +145,11 @@
             font-weight: 900;
             margin-bottom: 24px;
         }
-
-        .btn-reset {
-            padding: 12px 24px;
-            font-size: 16px;
-            font-weight: bold;
-            background-color: #d32f2f;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-        }
     </style>
 </head>
 <body>
 
-    <div class="top-bar">
-        <div>☁️ CANCHA NUBE: <span class="pin-text" id="courtPin">1234</span></div>
-        <div class="status-badge" id="statusBadge">NUBE CONECTADA 🟢</div>
-        <button class="btn-reset" onclick="resetMatch()">Reiniciar Partido</button>
-    </div>
+    <button class="floating-reset" onclick="resetMatch()">🔄 Reiniciar Partido</button>
 
     <div class="board">
         <div class="team-half team1" onclick="handleSideClick(1)">
@@ -200,7 +173,7 @@
 
     <div class="winner-overlay" id="winnerOverlay">
         <div class="winner-title" id="winnerText">¡GANÓ EQUIPO 1!</div>
-        <button class="btn-reset" onclick="resetMatch()" style="background-color: #FFE500; color: #000; font-size: 24px; padding: 16px 36px;">Nuevo Partido</button>
+        <button class="floating-reset" onclick="resetMatch()" style="bottom: auto; position: relative; transform: none; background-color: #FFE500; color: #000; font-size: 24px; padding: 16px 36px; border-radius: 14px;">Nuevo Partido</button>
     </div>
 
     <script>
