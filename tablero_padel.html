@@ -104,24 +104,30 @@
             border: 3px solid #FFE500;
         }
 
-        .floating-reset {
+        .floating-controls {
             position: fixed;
             bottom: 20px;
             left: 50%;
             transform: translateX(-50%);
+            display: flex;
+            gap: 12px;
+            z-index: 150;
+        }
+
+        .floating-btn {
             padding: 8px 20px;
             font-size: 13px;
             font-weight: bold;
-            background-color: rgba(30, 30, 32, 0.85);
+            background-color: rgba(30, 30, 32, 0.88);
             color: #ffffff;
-            border: 1px solid rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.25);
             border-radius: 20px;
             cursor: pointer;
-            z-index: 150;
-            transition: opacity 0.2s;
+            backdrop-filter: blur(4px);
+            transition: all 0.2s;
         }
 
-        .floating-reset:hover {
+        .btn-reset-style:hover {
             background-color: #d32f2f;
         }
 
@@ -149,7 +155,10 @@
 </head>
 <body>
 
-    <button class="floating-reset" onclick="resetMatch()">🔄 Reiniciar Partido</button>
+    <div class="floating-controls">
+        <button class="floating-btn" id="modeBtn" onclick="toggleOnlineMode()">🟢 MODO: NUBE</button>
+        <button class="floating-btn btn-reset-style" onclick="resetMatch()">🔄 Reiniciar Partido</button>
+    </div>
 
     <div class="board">
         <div class="team-half team1" onclick="handleSideClick(1)">
@@ -173,27 +182,49 @@
 
     <div class="winner-overlay" id="winnerOverlay">
         <div class="winner-title" id="winnerText">¡GANÓ EQUIPO 1!</div>
-        <button class="floating-reset" onclick="resetMatch()" style="bottom: auto; position: relative; transform: none; background-color: #FFE500; color: #000; font-size: 24px; padding: 16px 36px; border-radius: 14px;">Nuevo Partido</button>
+        <button class="floating-btn" onclick="resetMatch()" style="bottom: auto; position: relative; transform: none; background-color: #FFE500; color: #000; font-size: 24px; padding: 16px 36px; border-radius: 14px;">Nuevo Partido</button>
     </div>
 
     <script>
         const courtPin = "1234";
         const topicUrl = "https://ntfy.sh/padelpoints_court_" + courtPin + "/sse";
 
-        // Escuchar eventos de la nube en tiempo real (< 10 ms)
-        const eventSource = new EventSource(topicUrl);
+        let isOnline = true;
+        let eventSource = null;
 
-        eventSource.onmessage = function(event) {
-            try {
-                const data = JSON.parse(event.data);
-                if (data && data.message) {
-                    const matchState = JSON.parse(data.message);
-                    updateUI(matchState);
+        function initSSE() {
+            if (eventSource) eventSource.close();
+            eventSource = new EventSource(topicUrl);
+
+            eventSource.onmessage = function(event) {
+                if (!isOnline) return;
+                try {
+                    const data = JSON.parse(event.data);
+                    if (data && data.message) {
+                        const matchState = JSON.parse(data.message);
+                        updateUI(matchState);
+                    }
+                } catch (e) {
+                    console.error("Error procesando mensaje de nube:", e);
                 }
-            } catch (e) {
-                console.error("Error procesando mensaje de nube:", e);
+            };
+        }
+
+        initSSE();
+
+        function toggleOnlineMode() {
+            isOnline = !isOnline;
+            const modeBtn = document.getElementById('modeBtn');
+            if (isOnline) {
+                modeBtn.innerText = "🟢 MODO: NUBE";
+                modeBtn.style.borderColor = "rgba(255, 255, 255, 0.25)";
+                initSSE();
+            } else {
+                modeBtn.innerText = "🟠 MODO: AUTÓNOMO (OFFLINE)";
+                modeBtn.style.borderColor = "#FF9800";
+                if (eventSource) eventSource.close();
             }
-        };
+        }
 
         let localState = {
             servingTeam: null,
@@ -243,13 +274,56 @@
         }
 
         function handleSideClick(team) {
+            if (localState.winnerTeam) return;
+
+            // Selección inicial de saque
             if (localState.servingTeam === null) {
                 localState.servingTeam = team;
-            } else {
-                if (team === 1) localState.team1Points++;
-                else localState.team2Points++;
+                updateUI(localState);
+                if (isOnline) sendStateToCloud(localState);
+                return;
             }
-            sendStateToCloud(localState);
+
+            const isGold = (localState.team1Points === 3 && localState.team2Points === 3 && !localState.isTiebreak);
+
+            if (isGold) {
+                winGame(team);
+                return;
+            }
+
+            if (team === 1) {
+                if (localState.team1Points === 3 && localState.team2Points < 3) {
+                    winGame(1);
+                } else {
+                    localState.team1Points++;
+                    updateUI(localState);
+                    if (isOnline) sendStateToCloud(localState);
+                }
+            } else {
+                if (localState.team2Points === 3 && localState.team1Points < 3) {
+                    winGame(2);
+                } else {
+                    localState.team2Points++;
+                    updateUI(localState);
+                    if (isOnline) sendStateToCloud(localState);
+                }
+            }
+        }
+
+        function winGame(winningTeam) {
+            if (winningTeam === 1) localState.team1Games++;
+            else localState.team2Games++;
+
+            localState.team1Points = 0;
+            localState.team2Points = 0;
+            localState.servingTeam = (localState.servingTeam === 1) ? 2 : 1;
+
+            if (localState.team1Games >= localState.maxGames) {
+                localState.winnerTeam = winningTeam;
+            }
+
+            updateUI(localState);
+            if (isOnline) sendStateToCloud(localState);
         }
 
         function resetMatch() {
@@ -263,7 +337,8 @@
                 useTiebreak: false,
                 winnerTeam: null
             };
-            sendStateToCloud(localState);
+            updateUI(localState);
+            if (isOnline) sendStateToCloud(localState);
             document.getElementById('winnerOverlay').style.display = 'none';
         }
 
